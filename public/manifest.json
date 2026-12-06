@@ -1,0 +1,32 @@
+{
+  "name": "星语日语 · Hoshigo Japanese",
+  "short_name": "星语日语",
+  "description": "暗夜星蓝二次元风日语零基础学习 PWA — 五十音闯关、GalGame 对话口语练习与跟读判分",
+  "start_url": "/jp-study/",
+  "scope": "/jp-study/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#060a18",
+  "theme_color": "#070c1f",
+  "lang": "zh-CN",
+  "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

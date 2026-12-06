@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#09102a" />
+      <stop offset="50%" stop-color="#142154" />
+      <stop offset="100%" stop-color="#221954" />
+    </linearGradient>
+    <radialGradient id="halo" cx="50%" cy="46%" r="48%">
+      <stop offset="0%" stop-color="#7ce8ff" stop-opacity="0.45" />
+      <stop offset="60%" stop-color="#b794f6" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#09102a" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="ring" x1="90" y1="80" x2="430" y2="430" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7ce8ff" />
+      <stop offset="50%" stop-color="#c4a1ff" />
+      <stop offset="100%" stop-color="#ff8ec7" />
+    </linearGradient>
+    <linearGradient id="kanaGrad" x1="256" y1="130" x2="256" y2="390" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ffffff" />
+      <stop offset="100%" stop-color="#a5f3fc" />
+    </linearGradient>
+  </defs>
+
+  <rect width="512" height="512" rx="112" fill="url(#bg)" />
+  <circle cx="256" cy="240" r="210" fill="url(#halo)" />
+
+  <!-- 外层星轨圆环 -->
+  <circle cx="256" cy="256" r="196" fill="none" stroke="url(#ring)" stroke-width="6" opacity="0.65" />
+  <circle cx="256" cy="256" r="176" fill="none" stroke="#7ce8ff" stroke-width="2" stroke-dasharray="10 14" opacity="0.45" />
+
+  <!-- 四角星芒装饰 -->
+  <path d="M126 112 L134 134 L156 142 L134 150 L126 172 L118 150 L96 142 L118 134 Z" fill="#ffd66b" />
+  <path d="M394 128 L399 141 L412 146 L399 151 L394 164 L389 151 L376 146 L389 141 Z" fill="#7ce8ff" />
+  <path d="M376 352 L381 364 L393 369 L381 374 L376 386 L371 374 L359 369 L371 364 Z" fill="#ff8ec7" />
+  <circle cx="136" cy="368" r="6" fill="#e0f2fe" opacity="0.85" />
+  <circle cx="348" cy="106" r="4.5" fill="#ffd66b" opacity="0.9" />
+
+  <!-- 精致中心假名「あ」 -->
+  <text
+    x="256"
+    y="324"
+    text-anchor="middle"
+    font-family="'Hiragino Maru Gothic ProN', 'M PLUS Rounded 1c', 'Yu Gothic', sans-serif"
+    font-size="228"
+    font-weight="800"
+    fill="url(#kanaGrad)"
+  >あ</text>
+</svg>
