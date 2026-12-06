@@ -13,14 +13,14 @@ import AnimeCharacter from './AnimeCharacter';
 import { ALL_KANA } from '../data/kanaData';
 import { PHRASES } from '../data/phraseData';
 import { getAffinityInfo } from '../utils/storage';
-import { speakJapanese, unlockSpeechAudio } from '../utils/speech';
+import { playGreetingAudio, unlockSpeechAudio } from '../utils/speech';
 
 const GREETINGS = [
-  { jp: 'おはよう！今日も一緒に頑張ろうね！', zh: '早安！今天也要一起加油哦！', mood: 'happy' },
-  { jp: '先輩、待ってたよ！', zh: '前辈，我一直在等你呢！', mood: 'excited' },
-  { jp: '少しずつで大丈夫だよ。', zh: '一点一点慢慢来就没关系的哦。', mood: 'gentle' },
-  { jp: '星が綺麗だね、日本語の勉強を始めよう！', zh: '今晚星光真美，我们开始学日语吧！', mood: 'happy' },
-  { jp: 'えへへ、タッチしてくれて嬉しいな。', zh: '诶嘿嘿，谢谢你来找我聊天！', mood: 'shy' },
+  { id: 'g01', jp: 'おはよう！今日も一緒に頑張ろうね！', zh: '早安！今天也要一起加油哦！', mood: 'happy' },
+  { id: 'g02', jp: '先輩、待ってたよ！', zh: '前辈，我一直在等你呢！', mood: 'excited' },
+  { id: 'g03', jp: '少しずつで大丈夫だよ。', zh: '一点一点慢慢来就没关系的哦。', mood: 'gentle' },
+  { id: 'g04', jp: '星が綺麗だね、日本語の勉強を始めよう！', zh: '今晚星光真美，我们开始学日语吧！', mood: 'happy' },
+  { id: 'g05', jp: 'えへへ、タッチしてくれて嬉しいな。', zh: '诶嘿嘿，谢谢你来找我聊天！', mood: 'shy' },
 ];
 
 export default function HomeView({ progress, onNavigate, onStartMistakeDrill }) {
@@ -48,7 +48,7 @@ export default function HomeView({ progress, onNavigate, onStartMistakeDrill }) 
     const line = GREETINGS[nextIdx];
     setGreetIdx(nextIdx);
     setBounceKey((k) => k + 1);
-    speakJapanese(line.jp, {
+    playGreetingAudio(line.id, line.jp, {
       rate: progress.settings.speechRate || 1.0,
       onStart: () => setIsSpeaking(true),
       onEnd: () => setIsSpeaking(false),

@@ -17,7 +17,7 @@ import {
 import AnimeCharacter from './AnimeCharacter';
 import { PHRASES, PHRASE_CATEGORIES } from '../data/phraseData';
 import {
-  speakJapanese,
+  playPhraseAudio,
   stopSpeaking,
   playChime,
   unlockSpeechAudio,
@@ -103,7 +103,7 @@ export default function GalgameView({
     unlockSpeechAudio();
     const targetRate = customRate ?? rate;
     setBounceKey((k) => k + 1);
-    speakJapanese(phrase.jp, {
+    playPhraseAudio(phrase.id, phrase.jp, {
       rate: targetRate,
       onStart: () => setIsSpeaking(true),
       onEnd: () => setIsSpeaking(false),
@@ -119,7 +119,7 @@ export default function GalgameView({
     const nextPhrase = filteredPhrases[nextIdx];
     setBounceKey((k) => k + 1);
     // 像推 GalGame 剧情一样自动朗读下一句
-    speakJapanese(nextPhrase.jp, {
+    playPhraseAudio(nextPhrase.id, nextPhrase.jp, {
       rate,
       onStart: () => setIsSpeaking(true),
       onEnd: () => setIsSpeaking(false),

@@ -14,7 +14,7 @@ import {
   Shuffle,
 } from 'lucide-react';
 import { KANA_ROWS, ALL_KANA } from '../data/kanaData';
-import { speakJapanese, playChime, unlockSpeechAudio } from '../utils/speech';
+import { playKanaAudio, playExampleAudio, playChime, unlockSpeechAudio } from '../utils/speech';
 import { pickWeightedItems } from '../utils/storage';
 
 const SCRIPT_MODES = [
@@ -165,7 +165,7 @@ export default function KanaView({
   useEffect(() => {
     if (viewMode === 'quiz' && !quizDone && currentQuestion?.type === 'audio-to-kana') {
       const timer = setTimeout(() => {
-        speakJapanese(currentQuestion.target.hira, {
+        playKanaAudio(currentQuestion.target.id, currentQuestion.target.hira, {
           rate: progress.settings.speechRate || 1.0,
         });
       }, 240);
@@ -181,10 +181,17 @@ export default function KanaView({
     setViewMode('flashcard');
   };
 
-  const handleSpeakKana = (kanaChar, rateOverride) => {
+  const handleSpeakKana = (kanaItem, rateOverride) => {
     unlockSpeechAudio();
-    speakJapanese(kanaChar, {
+    playKanaAudio(kanaItem.id, kanaItem.hira, {
       rate: rateOverride ?? progress.settings.speechRate ?? 1.0,
+    });
+  };
+
+  const handleSpeakExample = (kanaItem) => {
+    unlockSpeechAudio();
+    playExampleAudio(kanaItem.id, kanaItem.example.word, {
+      rate: progress.settings.speechRate ?? 1.0,
     });
   };
 
@@ -217,7 +224,7 @@ export default function KanaView({
       playChime('correct', progress.settings.soundEffects);
       onRecordKanaResult(currentQuestion.target.id, true);
       onTriggerBurst(`+12 XP · ${currentQuestion.target.hira} (${currentQuestion.target.romaji})`);
-      speakJapanese(currentQuestion.target.hira, { rate: 1.0 });
+      playKanaAudio(currentQuestion.target.id, currentQuestion.target.hira, { rate: 1.0 });
       setTimeout(() => advanceQuiz(nextCorrect), 760);
     } else {
       playChime('wrong', progress.settings.soundEffects);
@@ -235,7 +242,7 @@ export default function KanaView({
       setSelectedLeft(null);
       setWrongPair(null);
       playChime('correct', progress.settings.soundEffects);
-      speakJapanese(rightItem.hira, { rate: 1.0 });
+      playKanaAudio(rightItem.id, rightItem.hira, { rate: 1.0 });
       onRecordKanaResult(rightItem.id, true);
 
       if (nextMatched.length === currentQuestion.pairs.length) {
@@ -356,7 +363,7 @@ export default function KanaView({
                       <button
                         key={item.id}
                         type="button"
-                        onClick={() => handleSpeakKana(item.hira)}
+                        onClick={() => handleSpeakKana(item)}
                         style={{
                           flex: 1,
                           padding: '8px 4px',
@@ -563,7 +570,7 @@ export default function KanaView({
                 <div
                   onClick={(e) => {
                     e.stopPropagation();
-                    handleSpeakKana(item.example.word);
+                    handleSpeakExample(item);
                   }}
                   style={{
                     padding: '10px 14px',
@@ -597,7 +604,7 @@ export default function KanaView({
             <button
               type="button"
               className="btn-primary"
-              onClick={() => handleSpeakKana(item.hira)}
+              onClick={() => handleSpeakKana(item)}
             >
               <Volume2 size={18} />
               听发音
@@ -800,7 +807,7 @@ export default function KanaView({
                     onClick={() => {
                       unlockSpeechAudio();
                       setSelectedLeft(item);
-                      speakJapanese(item.hira, { rate: 1.0 });
+                      playKanaAudio(item.id, item.hira, { rate: 1.0 });
                     }}
                   >
                     {item.hira}
@@ -874,7 +881,7 @@ export default function KanaView({
                 <button
                   type="button"
                   className="pill-badge cyan"
-                  onClick={() => handleSpeakKana(currentQuestion.target.hira)}
+                  onClick={() => handleSpeakKana(currentQuestion.target)}
                 >
                   <Volume2 size={14} /> 听发音提示
                 </button>
@@ -886,7 +893,7 @@ export default function KanaView({
                 </span>
                 <button
                   type="button"
-                  onClick={() => handleSpeakKana(currentQuestion.target.hira, 1.0)}
+                  onClick={() => handleSpeakKana(currentQuestion.target, 1.0)}
                   style={{
                     width: 96,
                     height: 96,
@@ -906,14 +913,14 @@ export default function KanaView({
                   <button
                     type="button"
                     className="pill-badge cyan"
-                    onClick={() => handleSpeakKana(currentQuestion.target.hira, 1.0)}
+                    onClick={() => handleSpeakKana(currentQuestion.target, 1.0)}
                   >
                     1.0x 重播
                   </button>
                   <button
                     type="button"
                     className="pill-badge"
-                    onClick={() => handleSpeakKana(currentQuestion.target.hira, 0.72)}
+                    onClick={() => handleSpeakKana(currentQuestion.target, 0.75)}
                   >
                     0.75x 慢速
                   </button>

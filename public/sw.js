@@ -1,4 +1,4 @@
-const CACHE_NAME = 'hoshigo-jp-v3';
+const CACHE_NAME = 'hoshigo-jp-v4';
 const CORE_ASSETS = [
   './',
   './index.html',
