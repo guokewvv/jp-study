@@ -196,14 +196,15 @@ export default function SettingsView({
             >
               <option value="">
                 ✨ 自动优选高音质
-                {autoBestVoice ? ` (${autoBestVoice.name})` : ''}
+                {autoBestVoice
+                  ? ` (${autoBestVoice.name} - ${autoBestVoice.voiceURI.split('.').pop()})`
+                  : ''}
               </option>
-              {jaVoices.map((v, idx) => {
-                const value = v.voiceURI || v.name;
-                const hqTag = isHighQualityJapaneseVoice(v) ? ' ★高音质' : '';
+              {jaVoices.map((voice) => {
+                const suffix = (voice.voiceURI || '').split('.').pop();
                 return (
-                  <option key={`${value}-${idx}`} value={value}>
-                    {v.name} [{v.lang}]{hqTag}
+                  <option key={voice.voiceURI} value={voice.voiceURI}>
+                    {`${voice.name} (${voice.localService ? '本地' : '在线'} - ${suffix})`}
                   </option>
                 );
               })}
@@ -245,7 +246,9 @@ export default function SettingsView({
           <div>
             当前生效声线：
             <strong style={{ color: 'var(--cyan)' }}>
-              {activeVoice ? `${activeVoice.name} (${activeVoice.lang})` : '系统默认日语 (ja-JP)'}
+              {activeVoice
+                ? `${activeVoice.name} (${activeVoice.localService ? '本地' : '在线'} - ${(activeVoice.voiceURI || '').split('.').pop()})`
+                : '系统默认日语 (ja-JP)'}
             </strong>
             {activeVoice && isHighQualityJapaneseVoice(activeVoice) && (
               <span

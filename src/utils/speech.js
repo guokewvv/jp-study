@@ -96,7 +96,7 @@ export function getPreferredVoiceURI() {
 
 /**
  * 优选高音质日语声线：
- * 1. 若用户手动指定声线，优先精确匹配 voiceURI / name
+ * 1. 若用户手动指定声线，严格按 voice.voiceURI 精确匹配（避免同名普通版/优化版冲突）
  * 2. 自动优选包含 Enhanced / Premium / Siri / 优化 / 高品质 的日语声线
  * 3. 否则按 Kyoko -> O-Ren -> Hattori 顺序回退
  * 4. 最终兜底返回首个日语声线
@@ -110,9 +110,7 @@ export function selectJapaneseVoice(overrideVoiceURI = null, voiceListOverride =
 
   const targetURI = overrideVoiceURI !== null ? overrideVoiceURI : preferredVoiceURI;
   if (targetURI) {
-    const manual = jaVoices.find(
-      (v) => v.voiceURI === targetURI || v.name === targetURI
-    );
+    const manual = jaVoices.find((v) => v.voiceURI === targetURI);
     if (manual) {
       cachedJaVoice = manual;
       return manual;
@@ -192,7 +190,7 @@ export function unlockSpeechAudio() {
       const voice = selectJapaneseVoice();
       if (voice) {
         silent.voice = voice;
-        silent.lang = voice.lang || 'ja-JP';
+        silent.lang = voice.lang;
       } else {
         silent.lang = 'ja-JP';
       }
@@ -239,17 +237,25 @@ export function speakJapanese(text, options = {}) {
 
   try {
     const synth = window.speechSynthesis;
-    if (synth.speaking || synth.pending) {
-      synth.cancel();
+    // 播放前无条件清除阻塞队列，防止 iOS Safari 语音队列卡死或声线不切换
+    synth.cancel();
+
+    // 每次点击朗读都实时从 window.speechSynthesis.getVoices() 按 voiceURI 查找实例
+    const liveVoices = synth.getVoices() || [];
+    const requestedURI = voiceURI !== null ? voiceURI : preferredVoiceURI;
+    let targetVoice = null;
+
+    if (requestedURI) {
+      targetVoice = liveVoices.find((v) => v.voiceURI === requestedURI) || null;
+    }
+    if (!targetVoice) {
+      targetVoice = selectJapaneseVoice(requestedURI, liveVoices) || cachedJaVoice;
     }
 
-    // 每次点击朗读都兜底重新调用 getVoices() 获取并优选高音质声线
-    const voice = selectJapaneseVoice(voiceURI) || cachedJaVoice;
-
     const utterance = new SpeechSynthesisUtterance(text);
-    if (voice) {
-      utterance.voice = voice;
-      utterance.lang = voice.lang || 'ja-JP';
+    if (targetVoice) {
+      utterance.voice = targetVoice;
+      utterance.lang = targetVoice.lang;
     } else {
       utterance.lang = 'ja-JP';
     }
