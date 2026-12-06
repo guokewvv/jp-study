@@ -36,6 +36,7 @@ export function createDefaultState() {
       soundEffects: true,
       showRomaji: true,
       showKanaReading: true,
+      voiceURI: '',
     },
     updatedAt: Date.now(),
   };

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import {
   Volume2,
   Copy,
@@ -10,12 +10,17 @@ import {
   Sparkles,
   Mic,
   AlertTriangle,
+  RefreshCw,
 } from 'lucide-react';
 import { exportSaveCode, parseSaveCode } from '../utils/storage';
 import {
   speakJapanese,
   unlockSpeechAudio,
+  getJapaneseVoices,
   selectJapaneseVoice,
+  setPreferredVoiceURI,
+  subscribeVoicesChanged,
+  isHighQualityJapaneseVoice,
   isRecognitionSupported,
 } from '../utils/speech';
 
@@ -30,10 +35,63 @@ export default function SettingsView({
   const [importText, setImportText] = useState('');
   const [importMsg, setImportMsg] = useState(null); // { type: 'ok' | 'err', text: string }
   const [confirmReset, setConfirmReset] = useState(false);
-  const [voiceName, setVoiceName] = useState(() => selectJapaneseVoice()?.name || '系统默认日语语音');
+  const [jaVoices, setJaVoices] = useState(() => getJapaneseVoices());
+  const [isTestingVoice, setIsTestingVoice] = useState(false);
 
+  const selectedVoiceURI = progress.settings.voiceURI || '';
   const saveCode = useMemo(() => exportSaveCode(progress), [progress]);
   const recognitionOk = useMemo(() => isRecognitionSupported(), []);
+
+  const refreshVoices = useCallback(() => {
+    const list = getJapaneseVoices();
+    setJaVoices(list);
+    return list;
+  }, []);
+
+  // 监听浏览器 voiceschanged 并针对 iOS Safari 延迟加载做兜底刷新
+  useEffect(() => {
+    const unsubscribe = subscribeVoicesChanged((voices) => {
+      setJaVoices(voices);
+    });
+    refreshVoices();
+    const t1 = setTimeout(refreshVoices, 260);
+    const t2 = setTimeout(refreshVoices, 900);
+    return () => {
+      unsubscribe();
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [refreshVoices]);
+
+  const activeVoice = useMemo(
+    () => selectJapaneseVoice(selectedVoiceURI, jaVoices),
+    [selectedVoiceURI, jaVoices]
+  );
+
+  const autoBestVoice = useMemo(
+    () => selectJapaneseVoice('', jaVoices),
+    [jaVoices]
+  );
+
+  const handleVoiceChange = (nextURI) => {
+    unlockSpeechAudio();
+    setPreferredVoiceURI(nextURI);
+    onUpdateSettings({ voiceURI: nextURI });
+    refreshVoices();
+  };
+
+  const handleTestVoice = () => {
+    unlockSpeechAudio();
+    refreshVoices();
+    setPreferredVoiceURI(selectedVoiceURI);
+    speakJapanese('おはよう！星语日语の音声テストだよ。今日も一緒に頑張ろうね！', {
+      rate: progress.settings.speechRate || 1.0,
+      voiceURI: selectedVoiceURI,
+      onStart: () => setIsTestingVoice(true),
+      onEnd: () => setIsTestingVoice(false),
+      onError: () => setIsTestingVoice(false),
+    });
+  };
 
   const handleCopyCode = async () => {
     try {
@@ -43,7 +101,6 @@ export default function SettingsView({
         throw new Error('fallback');
       }
     } catch {
-      // iOS Safari 兼容兜底复制
       const ta = document.createElement('textarea');
       ta.value = saveCode;
       ta.setAttribute('readonly', '');
@@ -78,15 +135,6 @@ export default function SettingsView({
     }
   };
 
-  const handleTestVoice = () => {
-    unlockSpeechAudio();
-    const v = selectJapaneseVoice();
-    if (v?.name) setVoiceName(v.name);
-    speakJapanese('こんにちは！星语日语の音声テストです。', {
-      rate: progress.settings.speechRate || 1.0,
-    });
-  };
-
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <header>
@@ -96,38 +144,132 @@ export default function SettingsView({
         </p>
       </header>
 
-      {/* 语音与交互偏好 */}
-      <section className="glass-card" style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 12 }}>
+      {/* 日语声线选择与语音偏好 */}
+      <section className="glass-card glass-card-glow" style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 14.5 }}>
             <Volume2 size={17} color="#7ce8ff" />
-            日语语音与跟读状态
+            日语声线与语音设置
           </div>
           <button
             type="button"
-            className="pill-badge cyan"
-            onClick={handleTestVoice}
+            className="pill-badge"
+            style={{ fontSize: 11, padding: '4px 9px', color: 'var(--text-sub)' }}
+            onClick={() => {
+              unlockSpeechAudio();
+              refreshVoices();
+            }}
+            title="重新扫描系统日语声线"
           >
-            测试发声
+            <RefreshCw size={11} />
+            刷新({jaVoices.length})
           </button>
         </div>
 
+        {/* 声线选择器 + 试听当前声线按钮 */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <label
+            htmlFor="jp-voice-select"
+            style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-sub)' }}
+          >
+            朗读声线选择（已识别 {jaVoices.length} 个日语声线）
+          </label>
+
+          <div style={{ display: 'flex', gap: 8, alignItems: 'stretch' }}>
+            <select
+              id="jp-voice-select"
+              value={selectedVoiceURI}
+              onChange={(e) => handleVoiceChange(e.target.value)}
+              style={{
+                flex: 1,
+                minWidth: 0,
+                height: 44,
+                padding: '0 10px',
+                borderRadius: 13,
+                background: 'rgba(6, 12, 32, 0.9)',
+                border: '1px solid rgba(124, 232, 255, 0.34)',
+                color: '#f3f7ff',
+                fontSize: 13,
+                fontWeight: 600,
+                outline: 'none',
+              }}
+            >
+              <option value="">
+                ✨ 自动优选高音质
+                {autoBestVoice ? ` (${autoBestVoice.name})` : ''}
+              </option>
+              {jaVoices.map((v, idx) => {
+                const value = v.voiceURI || v.name;
+                const hqTag = isHighQualityJapaneseVoice(v) ? ' ★高音质' : '';
+                return (
+                  <option key={`${value}-${idx}`} value={value}>
+                    {v.name} [{v.lang}]{hqTag}
+                  </option>
+                );
+              })}
+            </select>
+
+            <button
+              type="button"
+              className="btn-primary"
+              style={{
+                minHeight: 44,
+                padding: '0 13px',
+                fontSize: 12.5,
+                borderRadius: 13,
+                flexShrink: 0,
+              }}
+              onClick={handleTestVoice}
+            >
+              <Volume2 size={15} />
+              {isTestingVoice ? '朗读中…' : '试听当前声线'}
+            </button>
+          </div>
+        </div>
+
+        {/* 当前生效引擎信息 & iOS 高品质语音提示 */}
         <div
           style={{
-            padding: '9px 12px',
+            padding: '10px 12px',
             borderRadius: 13,
-            background: 'rgba(8, 15, 38, 0.7)',
+            background: 'rgba(8, 15, 38, 0.72)',
+            border: '1px solid rgba(148, 197, 255, 0.16)',
             fontSize: 12,
             color: 'var(--text-sub)',
             display: 'flex',
             flexDirection: 'column',
-            gap: 4,
+            gap: 5,
+            lineHeight: 1.5,
           }}
         >
-          <div>当前日语引擎：{voiceName}</div>
+          <div>
+            当前生效声线：
+            <strong style={{ color: 'var(--cyan)' }}>
+              {activeVoice ? `${activeVoice.name} (${activeVoice.lang})` : '系统默认日语 (ja-JP)'}
+            </strong>
+            {activeVoice && isHighQualityJapaneseVoice(activeVoice) && (
+              <span
+                style={{
+                  marginLeft: 6,
+                  padding: '1px 6px',
+                  borderRadius: 999,
+                  fontSize: 10.5,
+                  fontWeight: 700,
+                  color: '#ffd66b',
+                  background: 'rgba(255, 214, 107, 0.15)',
+                  border: '1px solid rgba(255, 214, 107, 0.35)',
+                }}
+              >
+                高音质
+              </span>
+            )}
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
             <Mic size={13} color={recognitionOk ? '#4ade80' : '#fbbf24'} />
             跟读识别：{recognitionOk ? '已就绪 (ja-JP)' : '当前浏览器不支持，已自动降级为听读模式'}
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--text-dim)', marginTop: 1 }}>
+            iOS 音质优化提示：若声音偏机械，可在 iPhone「设置 → 辅助功能 → 朗读内容 → 声音 → 日语」下载 <strong>Kyoko（优化/高品质）</strong> 或 <strong>Siri</strong> 声线，刷新即可自动优选。
           </div>
         </div>
 
@@ -164,13 +306,13 @@ export default function SettingsView({
       </section>
 
       {/* 导出存档代码 */}
-      <section className="glass-card glass-card-glow" style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <section className="glass-card" style={{ padding: 15, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 14.5 }}>
           <Download size={17} color="#7ce8ff" />
           导出存档代码（换机备份）
         </div>
         <p style={{ fontSize: 12, color: 'var(--text-sub)', lineHeight: 1.5 }}>
-          一键复制下方 Base64 存档文本，包含你的五十音进度、口语收藏、好感度、连胜天数与错题本。
+          一键复制下方 Base64 存档文本，包含你的五十音进度、口语收藏、声线偏好、好感度、连胜天数与错题本。
         </p>
 
         <textarea

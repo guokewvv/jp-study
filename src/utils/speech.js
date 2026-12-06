@@ -2,8 +2,16 @@
 
 let audioUnlocked = false;
 let cachedJaVoice = null;
+let preferredVoiceURI = '';
 let activeUtterance = null;
 let audioCtx = null;
+
+const voiceListeners = new Set();
+
+// 高音质日语声线关键词（命中 name 或 voiceURI 优先选用）
+const HIGH_QUALITY_KEYWORDS = ['enhanced', 'premium', 'siri', '优化', '高品质'];
+// 经典自然日语声线回退优先级
+const FALLBACK_VOICE_ORDER = ['kyoko', 'o-ren', 'hattori'];
 
 function getAudioContext() {
   if (typeof window === 'undefined') return null;
@@ -20,43 +28,148 @@ function getAudioContext() {
   return audioCtx;
 }
 
-export function selectJapaneseVoice() {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
-  const voices = window.speechSynthesis.getVoices();
-  if (!voices || voices.length === 0) return null;
+function getVoiceSearchText(voice) {
+  return `${voice?.name || ''} ${voice?.voiceURI || ''}`.toLowerCase();
+}
 
-  const jaVoices = voices.filter(
-    (v) => v.lang && (v.lang.toLowerCase().startsWith('ja') || v.lang.toLowerCase().includes('jp'))
+export function isHighQualityJapaneseVoice(voice) {
+  const haystack = getVoiceSearchText(voice);
+  return HIGH_QUALITY_KEYWORDS.some((kw) => haystack.includes(kw));
+}
+
+function getVoicePriorityScore(voice) {
+  const haystack = getVoiceSearchText(voice);
+  let score = 0;
+
+  // 第一梯队：高音质（Enhanced / Premium / Siri / 优化 / 高品质）
+  if (isHighQualityJapaneseVoice(voice)) {
+    score += 1000;
+    if (haystack.includes('premium') || haystack.includes('高品质')) score += 60;
+    else if (haystack.includes('enhanced') || haystack.includes('优化')) score += 50;
+    else if (haystack.includes('siri')) score += 45;
+  }
+
+  // 第二梯队：按 Kyoko -> O-Ren -> Hattori 顺序加权
+  const fallbackIdx = FALLBACK_VOICE_ORDER.findIndex((kw) => haystack.includes(kw));
+  if (fallbackIdx !== -1) {
+    score += (FALLBACK_VOICE_ORDER.length - fallbackIdx) * 100;
+  }
+
+  if (voice?.localService) {
+    score += 10;
+  }
+  return score;
+}
+
+/**
+ * 获取当前浏览器所有 lang 包含 ja 的日语声线（按音质推荐度排序）
+ */
+export function getJapaneseVoices(voiceListOverride = null) {
+  let rawVoices = voiceListOverride;
+  if (!rawVoices) {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
+    try {
+      rawVoices = window.speechSynthesis.getVoices() || [];
+    } catch {
+      rawVoices = [];
+    }
+  }
+
+  const jaVoices = rawVoices.filter(
+    (v) => v && typeof v.lang === 'string' && v.lang.toLowerCase().includes('ja')
   );
-  if (jaVoices.length === 0) return null;
 
-  // 优先选择 iOS / macOS / Chrome 中音色最自然甜美的日语女声
-  const preferredNames = [
-    'kyoko',
-    'o-ren',
-    'google 日本語',
-    'nanami',
-    'haruka',
-    'sayaka',
-    'siri',
-    'hattori',
-  ];
-  for (const name of preferredNames) {
-    const match = jaVoices.find((v) => v.name.toLowerCase().includes(name));
+  return [...jaVoices].sort((a, b) => getVoicePriorityScore(b) - getVoicePriorityScore(a));
+}
+
+/**
+ * 同步用户手动选择的声线 URI（空字符串表示「自动优选高音质声线」）
+ */
+export function setPreferredVoiceURI(uri = '') {
+  preferredVoiceURI = typeof uri === 'string' ? uri : '';
+  cachedJaVoice = null;
+}
+
+export function getPreferredVoiceURI() {
+  return preferredVoiceURI;
+}
+
+/**
+ * 优选高音质日语声线：
+ * 1. 若用户手动指定声线，优先精确匹配 voiceURI / name
+ * 2. 自动优选包含 Enhanced / Premium / Siri / 优化 / 高品质 的日语声线
+ * 3. 否则按 Kyoko -> O-Ren -> Hattori 顺序回退
+ * 4. 最终兜底返回首个日语声线
+ */
+export function selectJapaneseVoice(overrideVoiceURI = null, voiceListOverride = null) {
+  const jaVoices = getJapaneseVoices(voiceListOverride);
+  if (jaVoices.length === 0) {
+    cachedJaVoice = null;
+    return null;
+  }
+
+  const targetURI = overrideVoiceURI !== null ? overrideVoiceURI : preferredVoiceURI;
+  if (targetURI) {
+    const manual = jaVoices.find(
+      (v) => v.voiceURI === targetURI || v.name === targetURI
+    );
+    if (manual) {
+      cachedJaVoice = manual;
+      return manual;
+    }
+  }
+
+  // 1. 优先匹配高音质声线（已在 getJapaneseVoices 中按音质与 Kyoko/O-Ren/Hattori 排好序）
+  const hqVoice = jaVoices.find((v) => isHighQualityJapaneseVoice(v));
+  if (hqVoice) {
+    cachedJaVoice = hqVoice;
+    return hqVoice;
+  }
+
+  // 2. 按 Kyoko -> O-Ren -> Hattori 顺序回退
+  for (const nameKey of FALLBACK_VOICE_ORDER) {
+    const match = jaVoices.find((v) => getVoiceSearchText(v).includes(nameKey));
     if (match) {
       cachedJaVoice = match;
       return match;
     }
   }
 
-  cachedJaVoice = jaVoices.find((v) => v.localService) || jaVoices[0];
+  // 3. 兜底返回首个日语声线
+  cachedJaVoice = jaVoices[0];
   return cachedJaVoice;
 }
 
-if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-  window.speechSynthesis.onvoiceschanged = () => {
-    selectJapaneseVoice();
+function notifyVoiceListeners() {
+  const voices = getJapaneseVoices();
+  selectJapaneseVoice();
+  voiceListeners.forEach((cb) => {
+    try {
+      cb(voices);
+    } catch {
+      // ignore
+    }
+  });
+}
+
+/**
+ * 订阅浏览器声线列表变化（支持 iOS Safari 延迟加载 voiceschanged）
+ */
+export function subscribeVoicesChanged(callback) {
+  if (typeof callback !== 'function') return () => {};
+  voiceListeners.add(callback);
+  return () => {
+    voiceListeners.delete(callback);
   };
+}
+
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+  try {
+    window.speechSynthesis.addEventListener?.('voiceschanged', notifyVoiceListeners);
+  } catch {
+    // 兼容旧版 Safari 仅支持 onvoiceschanged
+  }
+  window.speechSynthesis.onvoiceschanged = notifyVoiceListeners;
   selectJapaneseVoice();
 }
 
@@ -72,19 +185,28 @@ export function unlockSpeechAudio() {
     ctx.resume().catch(() => {});
   }
 
-  // 2. 解锁 iOS Safari speechSynthesis
+  // 2. 解锁 iOS Safari speechSynthesis 并兜底刷新声线列表
   if (!audioUnlocked && 'speechSynthesis' in window) {
     try {
       const silent = new SpeechSynthesisUtterance(' ');
-      silent.lang = 'ja-JP';
+      const voice = selectJapaneseVoice();
+      if (voice) {
+        silent.voice = voice;
+        silent.lang = voice.lang || 'ja-JP';
+      } else {
+        silent.lang = 'ja-JP';
+      }
       silent.volume = 0;
       silent.rate = 1;
       window.speechSynthesis.speak(silent);
       audioUnlocked = true;
-      selectJapaneseVoice();
+      notifyVoiceListeners();
     } catch {
       // 忽略静默解锁异常
     }
+  } else if ('speechSynthesis' in window) {
+    // 兜底触发一次 getVoices，避免 iOS Safari 首次为空后迟迟不更新
+    selectJapaneseVoice();
   }
 }
 
@@ -104,12 +226,12 @@ export function stopSpeaking() {
 }
 
 /**
- * 朗读日语文本
+ * 朗读日语文本（每次点击朗读均会兜底重新获取最新声线列表，显式绑定 utterance.voice）
  * @param {string} text 日语文本（假名或含汉字）
- * @param {{ rate?: number, onStart?: () => void, onEnd?: () => void, onError?: () => void }} options
+ * @param {{ rate?: number, voiceURI?: string, onStart?: () => void, onEnd?: () => void, onError?: () => void }} options
  */
 export function speakJapanese(text, options = {}) {
-  const { rate = 1.0, onStart, onEnd, onError } = options;
+  const { rate = 1.0, voiceURI = null, onStart, onEnd, onError } = options;
   if (!text || !isSpeechSynthesisSupported()) {
     onError?.();
     return false;
@@ -121,16 +243,20 @@ export function speakJapanese(text, options = {}) {
       synth.cancel();
     }
 
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = 'ja-JP';
-    utterance.rate = Math.max(0.5, Math.min(1.5, rate));
-    utterance.pitch = 1.05;
-    utterance.volume = 1.0;
+    // 每次点击朗读都兜底重新调用 getVoices() 获取并优选高音质声线
+    const voice = selectJapaneseVoice(voiceURI) || cachedJaVoice;
 
-    const voice = cachedJaVoice || selectJapaneseVoice();
+    const utterance = new SpeechSynthesisUtterance(text);
     if (voice) {
       utterance.voice = voice;
+      utterance.lang = voice.lang || 'ja-JP';
+    } else {
+      utterance.lang = 'ja-JP';
     }
+    utterance.rate = Math.max(0.5, Math.min(1.5, rate));
+    // iOS Safari 下保持 pitch = 1.0 可避免神经网络/Siri 声线失真或回退机械音
+    utterance.pitch = 1.0;
+    utterance.volume = 1.0;
 
     // 防止 iOS Safari 过早垃圾回收 utterance 导致事件丢失
     activeUtterance = utterance;
@@ -185,7 +311,6 @@ export function playChime(type = 'correct', enabled = true) {
     const now = ctx.currentTime;
 
     if (type === 'correct') {
-      // 清脆星光三连和弦 (C6 -> E6 -> G6)
       [1046.5, 1318.5, 1567.98].forEach((freq, idx) => {
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
@@ -200,7 +325,6 @@ export function playChime(type = 'correct', enabled = true) {
         osc.stop(now + idx * 0.065 + 0.25);
       });
     } else if (type === 'wrong') {
-      // 柔和提示低音
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'triangle';
@@ -213,7 +337,6 @@ export function playChime(type = 'correct', enabled = true) {
       osc.start(now);
       osc.stop(now + 0.22);
     } else if (type === 'flip') {
-      // 轻盈翻卡声
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
@@ -254,7 +377,6 @@ export function startJapaneseRecognition({ onStart, onInterim, onResult, onError
     return null;
   }
 
-  // 录音前停止朗读，避免麦克风录入系统声音
   stopSpeaking();
 
   try {
@@ -305,7 +427,6 @@ export function startJapaneseRecognition({ onStart, onInterim, onResult, onError
     };
 
     recognition.onend = () => {
-      // 若 iOS Safari 在用户停顿后直接触发 onend 而未标记 isFinal，则把最后的 interim 作为结果兜底
       if (!hasFinalResult && lastInterim) {
         onResult?.([lastInterim]);
       }

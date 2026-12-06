@@ -12,18 +12,23 @@ import {
   createDefaultState,
   touchDailyStreak,
 } from './utils/storage';
-import { unlockSpeechAudio } from './utils/speech';
+import { unlockSpeechAudio, setPreferredVoiceURI } from './utils/speech';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState('home');
-  const [progress, setProgress] = useState(() => loadProgress());
+  const [progress, setProgress] = useState(() => {
+    const loaded = loadProgress();
+    setPreferredVoiceURI(loaded.settings?.voiceURI || '');
+    return loaded;
+  });
   const [burst, setBurst] = useState(null);
   const [kanaMistakeTrigger, setKanaMistakeTrigger] = useState(false);
   const [phraseMistakeTrigger, setPhraseMistakeTrigger] = useState(false);
   const burstTimerRef = useRef(null);
 
-  // 自动持久化至 localStorage
+  // 自动持久化至 localStorage 并同步用户偏好的日语声线
   useEffect(() => {
+    setPreferredVoiceURI(progress.settings?.voiceURI || '');
     saveProgress(progress);
   }, [progress]);
 
